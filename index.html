@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пиццерия на время</title>
+<style>
+:root{
+  --red:#d6452f; --red-dark:#a83a28; --cheese:#f2c14e; --crust:#e0a95f;
+  --bg:#241d19; --panel:#332821; --panel2:#3e3027; --cream:#f7ead7; --muted:#c9b39a;
+  --green:#7fb069; --danger:#e05a4e;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:16px/1.5 "PT Sans",Arial,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0 0 .4em}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--cheese);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+.screen{display:none}
+.screen.active{display:block;animation:pop .3s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Стартовый экран */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;align-items:center;margin-top:20px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+.hero h1{font-size:44px;line-height:1.1;color:var(--cheese)}
+.hero p{color:var(--muted)}
+.rules{background:var(--panel);border-radius:16px;padding:18px 20px;margin-top:8px}
+.rules li{margin:6px 0}
+.diff-row{display:flex;gap:10px;margin:20px 0 6px;flex-wrap:wrap}
+.diff{flex:1;min-width:120px;background:var(--panel);color:var(--cream);padding:12px 14px;border-radius:12px;border:2px solid transparent;text-align:left}
+.diff small{display:block;color:var(--muted)}
+.diff.sel{border-color:var(--cheese);background:var(--panel2)}
+.big{background:var(--red);color:#fff;padding:16px 30px;font-size:20px;font-weight:700;margin-top:14px;box-shadow:0 6px 0 var(--red-dark)}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--red-dark)}
+
+/* HUD */
+.hud{display:flex;align-items:center;gap:16px;background:var(--panel);border-radius:14px;padding:10px 16px;margin-bottom:14px;flex-wrap:wrap}
+.hud .stat{display:flex;align-items:center;gap:6px;font-weight:700}
+.hud .stat svg{flex:none}
+.timebar{flex:1;min-width:140px;height:14px;background:#1a1411;border-radius:7px;overflow:hidden}
+.timebar i{display:block;height:100%;background:var(--green);width:100%}
+.timebar i.warn{background:var(--cheese)}
+.timebar i.crit{background:var(--danger)}
+.hearts svg{width:20px;height:20px;margin-right:2px}
+
+/* Игровое поле */
+.field{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+@media (max-width:760px){.field{grid-template-columns:1fr}}
+.order{background:var(--panel);border-radius:16px;padding:16px}
+.order .top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.order .name{font-weight:700}
+.order .mood{color:var(--muted);font-size:13px}
+.req{list-style:none;margin:10px 0 0;padding:0}
+.req li{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:10px;padding:7px 10px;margin:6px 0;font-weight:700}
+.req li svg{flex:none}
+.req li .n{margin-left:auto;color:var(--muted)}
+.patience{height:10px;background:#1a1411;border-radius:5px;overflow:hidden;margin-top:12px}
+.patience i{display:block;height:100%;background:var(--green)}
+.patience i.warn{background:var(--cheese)}
+.patience i.crit{background:var(--danger)}
+.pat-lbl{font-size:13px;color:var(--muted);margin-top:4px}
+.kitchen{text-align:center}
+.kitchen .plate{background:var(--panel);border-radius:16px;padding:16px;display:inline-block;position:relative}
+.pizza-wrap{width:min(320px,72vw)}
+.kitchen .cap{color:var(--muted);font-size:14px;margin-top:6px}
+.tray{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px auto 0;max-width:560px}
+@media (max-width:560px){.tray{grid-template-columns:repeat(3,1fr)}}
+.ing{background:var(--panel);color:var(--cream);border:2px solid #4a3a2e;padding:10px 6px;border-radius:12px;position:relative}
+.ing:hover{border-color:var(--cheese);transform:translateY(-2px)}
+.ing .cnt{position:absolute;top:-8px;right:-8px;background:var(--cheese);color:#241d19;font-weight:700;border-radius:50%;width:24px;height:24px;line-height:24px;font-size:13px}
+.ing .cnt.zero{opacity:.35}
+.ing .nm{display:block;font-size:13px;margin-top:4px}
+.ing span.ic{display:block;margin:0 auto;width:34px;height:34px}
+.actions{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.serve{background:var(--green);color:#1c2a15;padding:14px 28px;font-size:18px;font-weight:700;box-shadow:0 5px 0 #547d43}
+.serve:active{transform:translateY(3px);box-shadow:0 2px 0 #547d43}
+.trash{background:var(--panel2);color:var(--muted);padding:14px 20px;font-weight:700}
+.kbd{color:var(--muted);font-size:13px;margin-top:10px}
+.shake{animation:shake .35s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+
+/* Тост */
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--panel2);border:2px solid var(--cheese);border-radius:12px;padding:10px 22px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+.toast.show{opacity:1}
+.toast.ok{border-color:var(--green)}
+.toast.bad{border-color:var(--danger)}
+
+/* Финал */
+.over{max-width:520px;margin:40px auto;background:var(--panel);border-radius:18px;padding:26px;text-align:center}
+.over .score{font-size:52px;font-weight:700;color:var(--cheese);font-family:Georgia,serif}
+.over table{width:100%;border-collapse:collapse;margin:16px 0}
+.over td{padding:8px 4px;border-bottom:1px solid #4a3a2e;text-align:left}
+.over td:last-child{text-align:right;font-weight:700}
+.tag{display:inline-block;background:var(--panel2);border-radius:20px;padding:4px 14px;color:var(--muted);font-size:14px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- Стартовый экран -->
+<section id="screen-start" class="screen active">
+  <div class="hero">
+    <div>
+      <h1>Пиццерия «Тесто&nbsp;&amp;&nbsp;Ко»</h1>
+      <p>Вы — пиццайоло на ночной смене. Клиенты приходят один за другим, у каждого свои вкусы и своё терпение. Соберите пиццу точно по заказу — и до истечения таймера.</p>
+      <ul class="rules">
+        <li>Кликайте по ингредиентам — они падают на пиццу.</li>
+        <li>Собрали заказ целиком — жмите «В печь!». Лишнее и недостающее расстроит клиента.</li>
+        <li>Ошиблись или клиент не дождался — минус сердце. Три сердечка — смена окончена.</li>
+        <li>Серия без ошибок растит чаевые, а клиенты становятся требовательнее.</li>
+      </ul>
+      <div class="diff-row" role="radiogroup" aria-label="Сложность">
+        <button class="diff" data-diff="easy">Прогрев духовки<small>терпение 30 с</small></button>
+        <button class="diff sel" data-diff="normal">Сменный день<small>терпение 24 с</small></button>
+        <button class="diff" data-diff="hard">Пятница вечером<small>терпение 18 с</small></button>
+      </div>
+      <button class="big" id="btn-start">Начать смену — 90 секунд</button>
+    </div>
+    <div aria-hidden="true">
+      <svg viewBox="0 0 220 220" width="100%" role="img" aria-label="Пицца">
+        <circle cx="110" cy="110" r="104" fill="#e0a95f"/>
+        <circle cx="110" cy="110" r="88" fill="#d1493a"/>
+        <circle cx="110" cy="110" r="80" fill="#f2c14e"/>
+        <circle cx="80" cy="80" r="11" fill="#a63a2b"/><circle cx="140" cy="90" r="11" fill="#a63a2b"/>
+        <circle cx="105" cy="135" r="11" fill="#a63a2b"/><circle cx="145" cy="140" r="9" fill="#5f9e44"/>
+        <circle cx="70" cy="120" r="8" fill="#3d4a56"/><circle cx="120" cy="60" r="8" fill="#3d4a56"/>
+        <ellipse cx="90" cy="155" rx="9" ry="6" fill="#b98d63"/><ellipse cx="60" cy="90" rx="9" ry="6" fill="#b98d63"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- Игровой экран -->
+<section id="screen-game" class="screen">
+  <div class="hud">
+    <div class="stat"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2c14e"/><text x="12" y="17" font-size="14" font-weight="bold" text-anchor="middle" fill="#241d19">₽</text></svg><span id="hud-money">0</span></div>
+    <div class="stat"><span id="hud-combo">×0</span></div>
+    <div class="timebar" aria-hidden="true"><i id="hud-time-fill"></i></div>
+    <div class="stat hearts" id="hud-hearts" aria-label="Жизни"></div>
+  </div>
+  <div class="field">
+    <aside class="order" id="order-card">
+      <div class="top">
+        <svg id="customer" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"></svg>
+        <div><div class="name" id="cust-name">Клиент</div><div class="mood">Пицца на вынос</div></div>
+      </div>
+      <ul class="req" id="order-req"></ul>
+      <div class="patience"><i id="patience-fill"></i></div>
+      <div class="pat-lbl">терпение клиента</div>
+    </aside>
+    <div class="kitchen">
+      <div class="plate" id="plate">
+        <div class="pizza-wrap">
+          <svg viewBox="0 0 200 200" width="100%" role="img" aria-label="Ваша пицца">
+            <circle cx="100" cy="100" r="95" fill="#e0a95f"/>
+            <circle cx="100" cy="100" r="80" fill="#d1493a"/>
+            <circle cx="100" cy="100" r="73" fill="#f2c14e"/>
+            <g id="pizza-group"></g>
+          </svg>
+        </div>
+        <div class="cap">Ваша пицца</div>
+      </div>
+      <div class="tray" id="tray"></div>
+      <div class="actions">
+        <button class="serve" id="btn-serve">В печь!</button>
+        <button class="trash" id="btn-trash">В корзину</button>
+      </div>
+      <div class="kbd">Клавиши 1–6 — ингредиенты, Enter — в печь, Backspace — корзина</div>
+    </div>
+  </div>
+</section>
+
+<!-- Финальный экран -->
+<section id="screen-over" class="screen">
+  <div class="over">
+    <span class="tag" id="over-tag">Смена окончена</span>
+    <div class="score" id="final-score">0 ₽</div>
+    <table>
+      <tr><td>Заказов принято</td><td id="st-served">0</td></tr>
+      <tr><td>Лучший заказ</td><td id="st-best">0 ₽</td></tr>
+      <tr><td>Лучшая серия</td><td id="st-combo">×0</td></tr>
+      <tr><td>Рекорд смены</td><td id="st-record">0 ₽</td></tr>
+    </table>
+    <button class="big" id="btn-restart">Новая смена</button>
+  </div>
+</section>
+
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const ING = [
+  {id:'tomato',   name:'Томат',    color:'#e04b3a', dark:'#b23224'},
+  {id:'cheese',   name:'Сыр',      color:'#f8dc7a', dark:'#d9b23f'},
+  {id:'pepperoni',name:'Пепперони',color:'#a63a2b', dark:'#7c2618'},
+  {id:'mushroom', name:'Грибы',    color:'#b98d63', dark:'#8f6a44'},
+  {id:'olive',    name:'Оливки',   color:'#3d4a56', dark:'#232c33'},
+  {id:'pepper',   name:'Перец',    color:'#5f9e44', dark:'#44722f'}
+];
+const NAMES = ['Ольга','Дмитрий','Марта','Тимофей','Софья','Артур','Лиза','Кирилл','Нина','Пётр'];
+const ROUND_TIME = 90;
+const DIFF = {
+  easy:   {patience:30, decay:0.8, mult:1.0},
+  normal: {patience:24, decay:1.2, mult:1.2},
+  hard:   {patience:18, decay:1.6, mult:1.5}
+};
+
+const $ = s => document.querySelector(s);
+let G = {
+  diff:'normal', running:false, money:0, hearts:3, combo:0, bestCombo:0,
+  served:0, errors:0, best:0, roundStart:0, order:null, pizza:{}, tops:[], raf:0
+};
+
+const svgNS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs){ const e = document.createElementNS(svgNS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+/* Иконки ингредиентов (svg) */
+function ingIcon(id, size){
+  const s = size || 30;
+  const w = `<svg viewBox="0 0 32 32" width="${s}" height="${s}" aria-hidden="true">`;
+  switch(id){
+    case 'tomato':    return w+'<circle cx="16" cy="17" r="11" fill="#e04b3a"/><path d="M16 6c2 2 2 4 0 5c-2-1-2-3 0-5z" fill="#5f9e44"/></svg>';
+    case 'cheese':    return w+'<path d="M5 22c0-8 5-13 11-13s11 5 11 13z" fill="#f8dc7a"/><circle cx="12" cy="17" r="2" fill="#d9b23f"/><circle cx="20" cy="15" r="2.4" fill="#d9b23f"/></svg>';
+    case 'pepperoni': return w+'<circle cx="16" cy="16" r="11" fill="#a63a2b"/><circle cx="12" cy="13" r="2" fill="#7c2618"/><circle cx="19" cy="18" r="2" fill="#7c2618"/><circle cx="17" cy="11" r="1.6" fill="#7c2618"/></svg>';
+    case 'mushroom':  return w+'<path d="M5 16c0-7 5-11 11-11s11 4 11 11z" fill="#b98d63"/><rect x="12" y="15" width="8" height="11" rx="3" fill="#e8d9c2"/></svg>';
+    case 'olive':     return w+'<circle cx="12" cy="14" r="8" fill="#3d4a56"/><circle cx="12" cy="14" r="2.6" fill="#f7ead7"/><circle cx="22" cy="21" r="6" fill="#3d4a56"/><circle cx="22" cy="21" r="2" fill="#f7ead7"/></svg>';
+    case 'pepper':    return w+'<path d="M16 5c6 0 10 5 10 11c0 6-4 11-10 11S6 22 6 16C6 10 10 5 16 5z" fill="#5f9e44"/><path d="M16 5c-1 3-1 6 0 9c1-3 1-6 0-9z" fill="#44722f"/></svg>';
+  }
+  return w+'</svg>';
+}
+
+function beep(freq, dur, type){
+  try{
+    const ctx = G.ac || (G.ac = new (window.AudioContext||window.webkitAudioContext)());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'triangle'; o.frequency.value = freq;
+    g.gain.value = 0.06; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  }catch(e){}
+}
+
+/* Кухня */
+function buildTray(){
+  const tray = $('#tray'); tray.innerHTML = '';
+  ING.forEach((ing, i) => {
+    const b = document.createElement('button');
+    b.className = 'ing'; b.id = 'ing-' + ing.id;
+    b.innerHTML = `<span class="ic">${ingIcon(ing.id)}</span><span class="nm">${ing.name}</span><span class="cnt zero" data-cnt>0</span>`;
+    b.setAttribute('aria-label', ing.name + ', клавиша ' + (i+1));
+    b.addEventListener('click', () => addTopping(ing.id));
+    tray.appendChild(b);
+  });
+}
+
+function addTopping(id){
+  if(!G.running) return;
+  G.pizza[id] = (G.pizza[id] || 0) + 1;
+  // позиция на пицце: псевдослучайно, но стабильно
+  const ang = Math.random() * Math.PI * 2, rad = 18 + Math.random() * 44;
+  G.tops.push({id, x: 100 + Math.cos(ang) * rad, y: 100 + Math.sin(ang) * rad, rot: Math.random()*360});
+  renderPizza(); renderTray(); beep(520 + Math.random()*80, .08);
+}
+
+function renderTray(){
+  ING.forEach(ing => {
+    const c = document.querySelector(`#ing-${ing.id} [data-cnt]`);
+    const n = G.pizza[ing.id] || 0;
+    c.textContent = n; c.classList.toggle('zero', n === 0);
+  });
+}
+
+function renderPizza(){
+  const g = $('#pizza-group'); g.innerHTML = '';
+  G.tops.forEach(t => {
+    const ing = ING.find(i => i.id === t.id);
+    let s;
+    if(t.id === 'mushroom'){
+      s = el('ellipse', {cx:t.x, cy:t.y, rx:8, ry:5.5, fill:ing.color, transform:`rotate(${t.rot} ${t.x} ${t.y})`});
+    } else if(t.id === 'olive'){
+      g.appendChild(el('circle', {cx:t.x, cy:t.y, r:6.5, fill:ing.color}));
+      s = el('circle', {cx:t.x, cy:t.y, r:2.2, fill:'#f7ead7'});
+    } else if(t.id === 'pepper'){
+      s = el('path', {d:`M${t.x-6} ${t.y} a6 6 0 0 1 12 0`, fill:'none', stroke:ing.color, 'stroke-width':4, 'stroke-linecap':'round', transform:`rotate(${t.rot} ${t.x} ${t.y})`});
+    } else {
+      s = el('circle', {cx:t.x, cy:t.y, r: t.id === 'pepperoni' ? 7.5 : 6, fill:ing.color, stroke:ing.dark, 'stroke-width':1.5});
+    }
+    g.appendChild(s);
+  });
+}
+
+/* Заказы */
+function newOrder(){
+  const d = DIFF[G.diff];
+  const distinct = Math.min(1 + Math.floor(G.served / 4), 4);
+  const req = {};
+  const pool = ING.map(i => i.id).sort(() => Math.random() - .5);
+  for(let i = 0; i < distinct; i++){
+    req[pool[i]] = Math.random() < Math.min(G.served / 18, 0.45) ? 2 : 1;
+  }
+  const patience = Math.max(d.patience - G.served * d.decay, 9) * 1000;
+  const avatars = [
+    '<circle cx="28" cy="28" r="26" fill="#5d4436"/><circle cx="28" cy="26" r="16" fill="#e8b48a"/><circle cx="22" cy="24" r="2.5" fill="#241d19"/><circle cx="34" cy="24" r="2.5" fill="#241d19"/><path d="M21 33q7 6 14 0" stroke="#241d19" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    '<circle cx="28" cy="28" r="26" fill="#6b4f3a"/><circle cx="28" cy="27" r="15" fill="#eec39a"/><circle cx="22" cy="25" r="2.5" fill="#241d19"/><circle cx="34" cy="25" r="2.5" fill="#241d19"/><path d="M22 34h12" stroke="#241d19" stroke-width="2.4" stroke-linecap="round"/>',
+    '<circle cx="28" cy="28" r="26" fill="#8a5a44"/><circle cx="28" cy="27" r="15" fill="#f0c9a5"/><circle cx="22" cy="25" r="2.5" fill="#241d19"/><circle cx="34" cy="25" r="2.5" fill="#241d19"/><path d="M21 33q7 7 14 0" stroke="#241d19" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+  ];
+  G.order = {req, patience, born: performance.now(), avatar: avatars[Math.floor(Math.random()*avatars.length)],
+             name: NAMES[Math.floor(Math.random()*NAMES.length)]};
+  renderOrder();
+}
+
+function renderOrder(){
+  $('#cust-name').textContent = G.order.name;
+  $('#customer').innerHTML = G.order.avatar;
+  const ul = $('#order-req'); ul.innerHTML = '';
+  Object.keys(G.order.req).sort((a,b) => ING.findIndex(i=>i.id===b) - ING.findIndex(i=>i.id===a)).forEach(id => {
+    const ing = ING.find(i => i.id === id);
+    const li = document.createElement('li');
+    li.innerHTML = `${ingIcon(id, 24)}<span>${ing.name}</span><span class="n">× ${G.order.req[id]}</span>`;
+    ul.appendChild(li);
+  });
+}
+
+function toast(msg, cls){
+  const t = $('#toast'); t.textContent = msg;
+  t.className = 'toast show ' + (cls || '');
+  clearTimeout(G.tt); G.tt = setTimeout(() => t.classList.remove('show'), 1400);
+}
+
+function multisetEq(a, b){
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if(ka.length !== kb.length) return false;
+  return ka.every(k => a[k] === (b[k] || 0));
+}
+
+function serve(){
+  if(!G.running || !G.order) return;
+  const ok = multisetEq(G.pizza, G.order.req);
+  if(ok){
+    const totalQty = Object.values(G.pizza).reduce((s,v) => s+v, 0);
+    const pay = Math.round((60 + totalQty * 25 + G.combo * 15) * DIFF[G.diff].mult);
+    G.money += pay; G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo);
+    G.best = Math.max(G.best, pay); G.served++;
+    toast(`Отлично! +${pay} ₽`, 'ok'); beep(660, .12); setTimeout(() => beep(880, .15), 110);
+  } else {
+    G.combo = 0; G.errors++; G.hearts--;
+    toast('Клиент недоволен — заказ не тот!', 'bad');
+    $('#plate').classList.remove('shake'); void $('#plate').offsetWidth; $('#plate').classList.add('shake');
+    beep(180, .25, 'sawtooth');
+  }
+  clearPizza(false);
+  updateHud();
+  if(G.hearts <= 0){ endGame(); } else { newOrder(); }
+}
+
+function trash(){ if(!G.running) return; clearPizza(true); }
+
+function clearPizza(rerender){
+  G.pizza = {}; G.tops = []; renderPizza(); renderTray();
+  if(rerender) beep(240, .1);
+}
+
+/* Игровой цикл */
+function updateHud(){
+  $('#hud-money').textContent = G.money + ' ₽';
+  $('#hud-combo').textContent = '×' + G.combo;
+  const h = $('#hud-hearts'); h.innerHTML = '';
+  for(let i = 0; i < 3; i++){
+    h.innerHTML += `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C7 16.5 3 13.2 3 9.4C3 6.6 5.2 4.5 8 4.5c1.6 0 3.1.8 4 2c.9-1.2 2.4-2 4-2c2.8 0 5 2.1 5 4.9c0 3.8-4 7.1-9 11.6z" fill="${i < G.hearts ? '#e05a4e' : '#4a3a2e'}"/></svg>`;
+  }
+}
+
+function frame(){
+  if(!G.running) return;
+  const now = performance.now();
+  const left = ROUND_TIME - (now - G.roundStart) / 1000;
+  const fill = $('#hud-time-fill');
+  const pct = Math.max(left / ROUND_TIME, 0) * 100;
+  fill.style.width = pct + '%';
+  fill.className = left < 15 ? 'crit' : (left < 40 ? 'warn' : '');
+  if(left <= 0){ endGame(); return; }
+  if(G.order){
+    const pl = Math.max(1 - (now - G.order.born) / G.order.patience, 0);
+    const pf = $('#patience-fill');
+    pf.style.width = pl * 100 + '%';
+    pf.className = pl < .25 ? 'crit' : (pl < .55 ? 'warn' : '');
+    if(pl <= 0){
+      G.combo = 0; G.errors++; G.hearts--;
+      toast('Клиент ушёл без пиццы!', 'bad');
+      $('#plate').classList.remove('shake'); void $('#plate').offsetWidth; $('#plate').classList.add('shake');
+      beep(180, .25, 'sawtooth');
+      updateHud();
+      if(G.hearts <= 0){ endGame(); return; }
+      clearPizza(false); newOrder();
+    }
+  }
+  G.raf = requestAnimationFrame(frame);
+}
+
+function start(diff){
+  G.diff = diff || G.diff;
+  G.running = true; G.money = 0; G.hearts = 3; G.combo = 0; G.bestCombo = 0;
+  G.served = 0; G.errors = 0; G.best = 0; G.pizza = {}; G.tops = [];
+  G.roundStart = performance.now();
+  clearPizza(false); updateHud(); buildTray();
+  show('screen-game');
+  newOrder();
+  cancelAnimationFrame(G.raf); frame();
+}
+
+function endGame(){
+  G.running = false; cancelAnimationFrame(G.raf);
+  let record = 0;
+  try{ record = +(localStorage.getItem('pizzeria_record') || 0); if(G.money > record){ record = G.money; localStorage.setItem('pizzeria_record', record); } }catch(e){ record = G.money; }
+  $('#over-tag').textContent = G.hearts <= 0 ? 'Кухня взбунтовалась' : 'Смена окончена — время вышло';
+  $('#final-score').textContent = G.money + ' ₽';
+  $('#st-served').textContent = G.served;
+  $('#st-best').textContent = G.best + ' ₽';
+  $('#st-combo').textContent = '×' + G.bestCombo;
+  $('#st-record').textContent = record + ' ₽';
+  show('screen-over');
+}
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $('#' + id).classList.add('active');
+}
+
+/* Управление */
+document.querySelectorAll('.diff').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.diff').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); G.diff = b.dataset.diff;
+}));
+$('#btn-start').addEventListener('click', () => start());
+$('#btn-restart').addEventListener('click', () => show('screen-start'));
+$('#btn-serve').addEventListener('click', serve);
+$('#btn-trash').addEventListener('click', trash);
+document.addEventListener('keydown', e => {
+  if(!G.running) return;
+  const n = +e.key;
+  if(n >= 1 && n <= 6) addTopping(ING[n-1].id);
+  if(e.key === 'Enter') serve();
+  if(e.key === 'Backspace'){ e.preventDefault(); trash(); }
+});
+
+/* Тестовый доступ */
+window.__game = {start, add: addTopping, serve, get money(){return G.money}, get served(){return G.served}, get hearts(){return G.hearts}, get order(){return G.order}};
+
+buildTray(); updateHud();
+</script>
+</body>
+</html>
